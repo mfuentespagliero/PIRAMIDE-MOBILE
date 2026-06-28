@@ -1,0 +1,6 @@
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes slideUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+@keyframes reveal{0%{transform:rotateY(90deg) translateY(8px)}100%{transform:none}}
+.animation-fade-up{animation:fadeUp .35s ease}.pyramid-slot.is-revealed .playing-card{animation:reveal .35s ease}.crown{animation:fadeUp .5s cubic-bezier(.2,.9,.3,1.4)}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.001ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.001ms!important}}

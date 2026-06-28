@@ -1,0 +1,14 @@
+{
+  "name": "Pirámide",
+  "short_name": "Pirámide",
+  "description": "Juego social de coincidencias, cargas y bluff para un solo teléfono.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#17152b",
+  "theme_color": "#17152b",
+  "icons": [
+    {"src":"assets/icons/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}
+  ]
+}
