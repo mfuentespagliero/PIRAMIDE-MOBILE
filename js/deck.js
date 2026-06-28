@@ -3,13 +3,13 @@ const SUITS = [
   ['hearts','♥','red'], ['diamonds','♦','red'], ['clubs','♣','dark'], ['spades','♠','dark']
 ];
 
-export function requiredDecks(players, handSize, choice = 'auto') {
+function requiredDecks(players, handSize, choice = 'auto') {
   const needed = players * handSize + 15;
   if (choice === 'one' && needed > 52) return { count: 1, valid: false, needed };
   return { count: choice === 'two' || needed > 52 ? 2 : 1, valid: true, needed };
 }
 
-export function createDeck(count = 1) {
+function createDeck(count = 1) {
   const cards = [];
   for (let deck = 1; deck <= count; deck += 1) {
     for (const value of VALUES) for (const [suit, symbol, color] of SUITS) {
@@ -19,7 +19,7 @@ export function createDeck(count = 1) {
   return cards;
 }
 
-export function shuffle(items) {
+function shuffle(items) {
   const result = [...items];
   for (let i = result.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -28,7 +28,7 @@ export function shuffle(items) {
   return result;
 }
 
-export function dealRound(players, handSize, deckMode) {
+function dealRound(players, handSize, deckMode) {
   const info = requiredDecks(players.length, handSize, deckMode);
   if (!info.valid) throw new Error(`Se necesitan ${info.needed} cartas. Elige Automática o Dos barajas.`);
   const deck = shuffle(createDeck(info.count));

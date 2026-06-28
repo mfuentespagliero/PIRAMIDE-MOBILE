@@ -1,4 +1,4 @@
-export function createClaim(state, claimantId, targetId, useDouble = false) {
+function createClaim(state, claimantId, targetId, useDouble = false) {
   if (!state.currentCard || state.activeClaim || claimantId === targetId) throw new Error('Declaración no válida.');
   if (state.declaredThisCard.includes(claimantId)) throw new Error('Ese jugador ya declaró esta carta.');
   const claimant = state.players.find(player => player.id === claimantId);
@@ -28,7 +28,7 @@ function addHistory(state, message, tone = 'neutral') {
   state.actionHistory = state.actionHistory.slice(0, 12);
 }
 
-export function resolveClaim(state, decision, powerType = '') {
+function resolveClaim(state, decision, powerType = '') {
   const claim = state.activeClaim;
   if (!claim) return state;
   const claimant = state.players.find(p => p.id === claim.claimantId);
@@ -77,7 +77,7 @@ export function resolveClaim(state, decision, powerType = '') {
   return state;
 }
 
-export function assignPowers(state) {
+function assignPowers(state) {
   const powers = [
     ['shield','Escudo','Bloquea una carga'], ['rebound','Rebote','Devuelve una carga'],
     ['split','División','Divide una carga'], ['mask','Máscara','Reduce un bluff descubierto'],

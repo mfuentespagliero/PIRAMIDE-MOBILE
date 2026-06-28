@@ -16,7 +16,7 @@ function home(root, state, actions) {
       <div class="temple-mark" aria-hidden="true"><i></i><i></i><i></i></div>
       <span class="eyebrow">Juego social · un teléfono</span>
       <h1 class="logo">PIRÁMIDE</h1>
-      <p>Coincide, regala o bluffea.</p>
+      <p>Revela, mira y juega.</p>
       <div class="button-grid">
         <button class="btn primary" data-action="new">Crear partida <span>→</span></button>
         ${state.restored && state.players.length ? `<button class="btn teal" data-action="continue">Continuar partida</button>` : ''}
@@ -34,6 +34,7 @@ function home(root, state, actions) {
 
 function modes(root, state, actions) {
   const modes = [
+    ['simple','Simple','Solo la pirámide, un botón y las cartas de todos.','Muy fácil','10–20 min','◆'],
     ['classic','Clásico','Encuentra coincidencias, regala cargas y bluffea.','Fácil','20–35 min','♠'],
     ['chaos','Caos','Cada piso cambia las reglas y sorprende al grupo.','Medio','25–40 min','⚡'],
     ['rules','Reglas','Retos, memoria, votaciones y duelos.','Medio','20–35 min','✦']
@@ -46,7 +47,25 @@ function modes(root, state, actions) {
   root.querySelector('[data-back]').onclick = () => actions.go('home');
 }
 
+function simpleSetup(root, state, actions) {
+  const count = state.settings.playersCount || 4;
+  root.innerHTML = shell(`${header('¿Quiénes juegan?','Modo simple')}
+    <form class="setup simple-setup card" id="setup-form" novalidate>
+      <div class="field"><label for="player-count">Cantidad de jugadores</label><div class="stepper"><button type="button" data-step="-1">−</button><output id="count-output">${count}</output><button type="button" data-step="1">+</button></div><input type="hidden" id="player-count" value="${count}"></div>
+      <div id="names" class="names"></div>
+      <p class="simple-note">Se repartirán 4 cartas públicas por persona.</p>
+      <div class="sticky-actions"><button type="button" class="btn ghost" data-back>Volver</button><button class="btn primary" type="submit">Jugar →</button></div>
+    </form>`, 'Configuración simple');
+  const form=root.querySelector('form'),names=root.querySelector('#names'),countInput=root.querySelector('#player-count');
+  const drawNames=()=>{const previous=[...names.querySelectorAll('input')].map(input=>input.value),amount=+countInput.value;names.innerHTML=`<h2>Nombres</h2>${Array.from({length:amount},(_,index)=>`<label class="name-field"><span>${index+1}</span><input maxlength="18" autocomplete="off" placeholder="Jugador ${index+1}" value="${esc(previous[index]??state.players[index]?.name??'')}" aria-label="Nombre del jugador ${index+1}"></label>`).join('')}`;root.querySelector('#count-output').textContent=amount;};
+  drawNames();
+  root.querySelectorAll('[data-step]').forEach(button=>button.onclick=()=>{countInput.value=Math.max(3,Math.min(12,+countInput.value + +button.dataset.step));drawNames();});
+  root.querySelector('[data-back]').onclick=()=>actions.go('mode');
+  form.onsubmit=event=>{event.preventDefault();actions.setup({mode:'simple',names:[...names.querySelectorAll('input')].map(input=>input.value),cardsPerPlayer:4,deckMode:'auto',multiplierType:'balanced',customMultipliers:[1,2,3,4,5],bluffEnabled:false,powersEnabled:false,scoringEnabled:false,soundEnabled:state.soundEnabled,vibrationEnabled:state.vibrationEnabled,tieBreak:'split'});};
+}
+
 function setup(root, state, actions) {
+  if (state.mode === 'simple') return simpleSetup(root, state, actions);
   const count = state.settings.playersCount || 4;
   root.innerHTML = shell(`${header('Prepara la expedición','Paso 2 de 3')}
     <form class="setup card" id="setup-form" novalidate>
@@ -60,7 +79,7 @@ function setup(root, state, actions) {
       <div class="custom-multipliers hidden" id="custom">${[1,2,3,4,5].map((n,i)=>`<label>P${i+1}<input inputmode="numeric" value="${state.floorMultipliers[i]||n}" maxlength="2"></label>`).join('')}</div>
       <div class="toggles">${[['bluff','Bluff','Se permiten declaraciones falsas',state.bluffEnabled],['powers','Poderes','Una habilidad aleatoria por jugador',state.powersEnabled],['score','Puntaje','Coronas, calaveras y estadísticas',state.scoringEnabled],['sound','Sonido','Efectos breves',state.soundEnabled],['vibration','Vibración','Respuesta táctil compatible',state.vibrationEnabled]].map(([id,label,note,on])=>`<label class="toggle"><span><b>${label}</b><small>${note}</small></span><input id="${id}" type="checkbox" ${on?'checked':''}><i></i></label>`).join('')}</div>
       <p class="form-error" id="form-error" role="alert"></p>
-      <div class="sticky-actions"><button type="button" class="btn ghost" data-back>Volver</button><button class="btn primary" type="submit">Repartir cartas →</button></div>
+      <div class="sticky-actions"><button type="button" class="btn ghost" data-back>Volver</button><button class="btn primary" type="submit">Abrir la mesa →</button></div>
     </form>`, 'Configuración');
   const form = root.querySelector('form'), names = root.querySelector('#names'), countInput = root.querySelector('#player-count');
   const drawNames = () => { const previous=[...names.querySelectorAll('input')].map(x=>x.value); const amount=+countInput.value; names.innerHTML=`<h2>La mesa</h2>${Array.from({length:amount},(_,i)=>`<label class="name-field"><span>${i+1}</span><input maxlength="18" autocomplete="off" placeholder="Nombre del jugador" value="${esc(previous[i] ?? state.players[i]?.name ?? '')}" aria-label="Nombre del jugador ${i+1}"></label>`).join('')}`; root.querySelector('#count-output').textContent=amount; };
@@ -90,20 +109,42 @@ function deal(root, state, actions) {
   seen.onclick=()=>{document.querySelector('#private-hand')?.remove();actions.handSeen();};
 }
 
-function playingCard(card, small=false) {
-  return `<div class="playing-card ${card.color} ${small?'small':''} ${card.used?'used':''}" aria-label="${esc(cardName(card))}${card.used?', usada':''}"><b>${card.value}</b><span>${card.symbol}</span>${card.used?'<i>USADA</i>':''}</div>`;
+function playingCard(card, small=false, highlighted=false) {
+  return `<div class="playing-card ${card.color} ${small?'small':''} ${card.used?'used':''} ${highlighted?'match':''}" aria-label="${esc(cardName(card))}${card.used?', usada':''}${highlighted?', coincide con la mesa':''}"><b>${card.value}</b><span>${card.symbol}</span>${highlighted?'<em>COINCIDE</em>':''}${card.used?'<i>USADA</i>':''}</div>`;
+}
+
+function publicHands(state) {
+  const highlightedValue = state.currentCard?.value || state.highlightedValue;
+  return `<section class="public-hands" aria-label="Cartas públicas"><div class="hands-title"><div><span class="eyebrow">Cartas públicas</span><h2>Manos de la mesa</h2></div>${highlightedValue?`<small>Brillan los ${esc(highlightedValue)}</small>`:'<small>Todas siempre visibles</small>'}</div>${state.players.map(player=>`<article class="public-player"><header><span class="avatar">${esc(player.name[0])}</span><div><b>${esc(player.name)}</b><small>💀 ${player.skulls} ${state.scoringEnabled?`· 👑 ${player.crowns}`:''}</small></div>${player.powers?.length?`<button class="power-chip ${player.powers[0].used?'spent':''}" data-power-player="${player.id}" title="${esc(player.powers[0].description)}">${powerIcon[player.powers[0].type]} ${esc(player.powers[0].name)}</button>`:''}</header><div class="public-hand">${player.hand.map(card=>playingCard(card,true,!card.used&&Boolean(highlightedValue)&&card.value===highlightedValue)).join('')}</div></article>`).join('')}</section>`;
 }
 
 function floorForPosition(index) { return index===0?5:index<=2?4:index<=5?3:index<=9?2:1; }
 
+function simpleHands(state) {
+  const value=state.currentCard?.value;
+  return `<section class="simple-hands" aria-label="Cartas de los jugadores"><div class="hands-title"><div><span class="eyebrow">Cartas públicas</span><h2>Jugadores</h2></div>${value?`<small>Buscando ${esc(value)}</small>`:'<small>Esperando carta</small>'}</div>${state.players.map(player=>{const matches=Boolean(value)&&player.hand.some(card=>card.value===value);return `<article class="simple-player ${matches?'has-match':''}"><header><span class="avatar">${esc(player.name[0])}</span><b>${esc(player.name)}</b><strong>${matches?'Regala o recibe':'Sin coincidencia'}</strong></header><div class="public-hand">${player.hand.map(card=>playingCard(card,true,Boolean(value)&&card.value===value)).join('')}</div></article>`;}).join('')}</section>`;
+}
+
+function simplePyramid(root,state,actions) {
+  const current=state.currentCard;
+  root.innerHTML=shell(`
+    <header class="simple-game-head"><span class="eyebrow">Modo simple</span><h1>Pirámide</h1><small>${state.pyramidIndex} / 15</small></header>
+    <div class="board card"><div class="pyramid">${[1,2,3,4,5].map((length,row)=>`<div class="pyramid-row">${Array.from({length},(_,column)=>{const index=row*(row+1)/2+column,card=state.pyramidCards[index];return `<div class="pyramid-slot ${card?.revealed?'is-revealed':''} ${current?.id===card?.id?'is-current':''}">${card?.revealed?playingCard(card,true):`<div class="card-back"><span>${index===0?'♛':'◆'}</span></div>`}</div>`;}).join('')}</div>`).join('')}</div></div>
+    <div class="simple-reveal"><button class="btn primary reveal" data-reveal ${state.pyramidIndex>=15?'disabled':''}>${state.pyramidIndex===0?'Revelar primera carta':state.pyramidIndex>=15?'Pirámide completa':'Revelar siguiente carta'}</button>${current?`<p>Carta actual: <b>${current.value}${current.symbol}</b></p>`:'<p>Presiona el botón para comenzar.</p>'}</div>
+    ${simpleHands(state)}
+  `,'Pirámide simple');
+  root.querySelector('[data-reveal]')?.addEventListener('click',actions.reveal);
+}
+
 function pyramid(root, state, actions) {
+  if (state.mode === 'simple') return simplePyramid(root,state,actions);
   const current=state.currentCard, multiplier=state.floorMultipliers[state.currentFloor-1];
   root.innerHTML=shell(`
     <header class="game-top"><div><span class="eyebrow">${state.mode==='classic'?'Modo clásico':state.mode==='chaos'?'Modo caos':'Modo reglas'}</span><h1>Pirámide</h1></div><button class="icon-button" data-menu aria-label="Terminar partida">⋯</button></header>
     <div class="floor-strip"><span>Piso ${state.currentFloor}</span><b>×${multiplier}</b><small>${state.pyramidIndex}/15 reveladas</small></div>
     <div class="board card"><div class="pyramid">${[1,2,3,4,5].map((length,row)=>`<div class="pyramid-row">${Array.from({length},(_,col)=>{const index=row*(row+1)/2+col,card=state.pyramidCards[index];return `<div class="pyramid-slot floor-${floorForPosition(index)} ${card?.revealed?'is-revealed':''} ${current?.id===card?.id?'is-current':''}">${card?.revealed?playingCard(card,true):`<div class="card-back"><span>${index===0?'♛':'◆'}</span></div>`}</div>`}).join('')}</div>`).join('')}</div></div>
-    ${current ? currentPanel(state) : `<div class="reveal-zone"><p>${state.pyramidIndex ? 'La mesa está lista para continuar.' : 'Empieza por la base y sube hasta la corona.'}</p><button class="btn primary reveal" data-reveal>${state.pyramidIndex>=15?'Ver resultados':'Revelar siguiente carta'}</button></div>`}
-    <section class="scoreboard"><h2>La mesa</h2>${state.players.map(p=>`<article><span class="avatar">${esc(p.name[0])}</span><b>${esc(p.name)}</b><small>💀 ${p.skulls} ${state.scoringEnabled?`· 👑 ${p.crowns}`:''}</small>${p.powers?.length?`<button class="power-chip ${p.powers[0].used?'spent':''}" data-power-player="${p.id}" title="${esc(p.powers[0].description)}">${powerIcon[p.powers[0].type]} ${esc(p.powers[0].name)}</button>`:''}</article>`).join('')}</section>
+    ${publicHands(state)}
+    ${current ? currentPanel(state) : `<div class="reveal-zone"><p>${state.pyramidIndex ? 'Las coincidencias siguen iluminadas hasta revelar la siguiente.' : 'Empieza por la base y sube hasta la corona.'}</p><button class="btn primary reveal" data-reveal>${state.pyramidIndex>=15?'Ver resultados':'Revelar siguiente carta'}</button></div>`}
     <details class="history"><summary>Últimas acciones</summary>${state.actionHistory.slice(0,5).map(h=>`<p class="${h.tone}">${esc(h.message)}</p>`).join('')||'<p>Aún no hay acciones.</p>'}</details>
     ${state.activeClaim?claimDialog(state):''}${state.lastResult?resultDialog(state):''}
   `,'Pirámide');
@@ -131,7 +172,7 @@ function specialPanel(state){
 
 function openClaimForm(root,state,actions){
   const eligible=state.players.filter(p=>!state.declaredThisCard.includes(p.id));
-  const modal=document.createElement('div');modal.className='modal-layer';modal.innerHTML=`<form class="modal card"><span class="eyebrow">Declaración privada</span><h2>¿Quién regala la carga?</h2><label>Declara<select id="claimant">${eligible.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label><label>Recibe<select id="target"></select></label><label class="power-option hidden" id="double-option"><input type="checkbox"> Usar poder Doble</label><p class="small-note">La app comprobará la coincidencia sin revelar la mano.</p><div class="modal-actions"><button type="button" class="btn ghost" data-cancel>Cancelar</button><button class="btn primary">Confirmar</button></div></form>`;document.body.append(modal);
+  const modal=document.createElement('div');modal.className='modal-layer';modal.innerHTML=`<form class="modal card"><span class="eyebrow">Declaración</span><h2>¿Quién regala la carga?</h2><label>Declara<select id="claimant">${eligible.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label><label>Recibe<select id="target"></select></label><label class="power-option hidden" id="double-option"><input type="checkbox"> Usar poder Doble</label><p class="small-note">Las cartas iluminadas coinciden. Si la declaración es real, esa carta quedará marcada como usada.</p><div class="modal-actions"><button type="button" class="btn ghost" data-cancel>Cancelar</button><button class="btn primary">Confirmar</button></div></form>`;document.body.append(modal);
   const claimant=modal.querySelector('#claimant'),target=modal.querySelector('#target'),double=modal.querySelector('#double-option');
   const refresh=()=>{target.innerHTML=state.players.filter(p=>p.id!==claimant.value).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');const has=state.players.find(p=>p.id===claimant.value)?.powers.find(p=>p.type==='double'&&!p.used);double.classList.toggle('hidden',!has);};refresh();claimant.onchange=refresh;
   modal.querySelector('[data-cancel]').onclick=()=>modal.remove();modal.querySelector('form').onsubmit=e=>{e.preventDefault();const c=claimant.value,t=target.value,use=double.querySelector('input').checked;modal.remove();actions.claim(c,t,use);};
@@ -143,6 +184,10 @@ function resultDialog(state){const r=state.lastResult;return `<div class="modal-
 
 function result(root,state,actions){const ranked=[...state.players].sort((a,b)=>(b.crowns-a.crowns)||(a.skulls-b.skulls));const winner=ranked[0];root.innerHTML=shell(`<div class="final card"><div class="crown">♛</div><span class="eyebrow">La cima fue conquistada</span><h1>${esc(winner.name)} gana</h1><p>Menos carga, más coronas y sangre fría.</p><div class="ranking">${ranked.map((p,i)=>`<article class="${i===0?'winner':''}"><b>${i+1}</b><span><strong>${esc(p.name)}</strong><small>${p.successfulBluffs} bluffs exitosos · ${p.correctChallenges} desafíos correctos</small></span><em>👑 ${p.crowns}<br>💀 ${p.skulls}</em></article>`).join('')}</div><div class="button-grid"><button class="btn primary" data-round>Nueva ronda</button><button class="btn teal" data-mode>Cambiar modo</button><button class="btn ghost" data-end>Terminar partida</button></div></div>`, 'Resultado final');root.querySelector('[data-round]').onclick=actions.restartRound;root.querySelector('[data-mode]').onclick=()=>actions.go('mode');root.querySelector('[data-end]').onclick=actions.abandon;}
 
-function tutorial(root,actions){const steps=[['01','Recibe tus cartas','El teléfono pasa de mano en mano.'],['02','Mira en secreto','Mantén presionado; al soltar, la mano desaparece.'],['03','Revela la pirámide','Empieza por la base y avanza hasta la corona.'],['04','Coincide o bluffea','Declara el mismo valor, incluso si estás mintiendo.'],['05','Regala la carga','Elige quién debe recibir el multiplicador del piso.'],['06','Acepta o desafía','Un desafío revela solo la carta utilizada.']];root.innerHTML=shell(`${header('Cómo jugar','Aprende en un minuto')}<div class="tutorial">${steps.map(([n,t,p])=>`<article><b>${n}</b><div><h2>${t}</h2><p>${p}</p></div></article>`).join('')}<div class="example card"><span>7♣</span><b>Camila regala ×3 a Nico</b><small>¿Aceptar o desafiar?</small></div></div><button class="btn primary full" data-ready>Entendido, vamos a jugar</button>`, 'Tutorial');root.querySelector('[data-ready]').onclick=()=>actions.go('mode');}
+function tutorial(root,actions){const steps=[['01','Abre la mesa','Todas las manos se muestran públicamente.'],['02','Revela la pirámide','Empieza por la base y avanza hasta la corona.'],['03','Mira qué se ilumina','Las cartas del mismo valor brillan automáticamente.'],['04','Declara la coincidencia','Elige quién usa una carta iluminada.'],['05','Regala la carga','Selecciona quién recibe el multiplicador del piso.'],['06','Marca las usadas','Una carta real utilizada queda atenuada y no puede repetirse.']];root.innerHTML=shell(`${header('Cómo jugar','Aprende en un minuto')}<div class="tutorial">${steps.map(([n,t,p])=>`<article><b>${n}</b><div><h2>${t}</h2><p>${p}</p></div></article>`).join('')}<div class="example card"><span>7♣</span><b>Todos los 7 se iluminan</b><small>La coincidencia permanece visible hasta la siguiente carta.</small></div></div><button class="btn primary full" data-ready>Entendido, vamos a jugar</button>`, 'Tutorial');root.querySelector('[data-ready]').onclick=()=>actions.go('mode');}
 
-export function render(root,state,actions){document.querySelector('#private-hand')?.remove();({home,modes,setup,deal,pyramid,result,tutorial}[state.screen]||home)(root,state,actions);}
+function render(root,state,actions){
+  document.querySelector('#private-hand')?.remove();
+  const screens = { home, mode: modes, setup, deal, pyramid, result, tutorial };
+  (screens[state.screen] || home)(root,state,actions);
+}

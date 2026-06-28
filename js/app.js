@@ -1,8 +1,3 @@
-import { freshState, loadState, saveState, clearState } from './game-state.js';
-import { dealRound } from './deck.js';
-import { createClaim, resolveClaim, assignPowers } from './classic-mode.js';
-import { render } from './ui.js';
-
 const root = document.querySelector('#app');
 let state = loadState() || freshState();
 let locked = false;
@@ -38,7 +33,7 @@ const actions = {
   selectMode(mode) { commit(s => ({ ...s, mode, screen: 'setup', lastResult: null })); },
   toggleSound() { commit(s => ({ ...s, soundEnabled: !s.soundEnabled })); },
   newGame() { commit(() => ({ ...freshState(), soundEnabled: state.soundEnabled, vibrationEnabled: state.vibrationEnabled, screen: 'mode' })); },
-  continueGame() { commit(s => ({ ...s, restored: false, screen: s.pyramidCards.length ? (s.gameFinished ? 'result' : s.dealIndex < s.players.length ? 'deal' : 'pyramid') : 'setup' })); },
+  continueGame() { commit(s => ({ ...s, restored: false, screen: s.pyramidCards.length ? (s.mode === 'simple' ? 'pyramid' : s.gameFinished ? 'result' : 'pyramid') : 'setup' })); },
   abandon() { if (confirm('¿Terminar y borrar la partida actual?')) { clearState(); state = freshState(); renderApp(); } },
   setup(config) {
     commit(s => {
@@ -49,7 +44,7 @@ const actions = {
       if (multipliers.some(value => !Number.isInteger(value) || value < 1 || value > 99)) throw new Error('Los multiplicadores deben ser enteros entre 1 y 99.');
       const players = normalized.map((name, i) => ({ id: `player-${i+1}`, name, hand: [], skulls: 0, crowns: 0, powers: [], claimsMade: 0, successfulBluffs: 0, failedBluffs: 0, correctChallenges: 0, incorrectChallenges: 0 }));
       const round = dealRound(players, config.cardsPerPlayer, config.deckMode);
-      Object.assign(s, config, round, { players: round.players, floorMultipliers: multipliers, screen: 'deal', dealIndex: 0, pyramidIndex: 0, currentCard: null, declaredThisCard: [], actionHistory: [], gameFinished: false });
+      Object.assign(s, config, round, { players: round.players, floorMultipliers: multipliers, screen: 'pyramid', dealIndex: round.players.length, pyramidIndex: 0, currentCard: null, highlightedValue: null, declaredThisCard: [], actionHistory: [], gameFinished: false });
       s.settings = { playersCount: players.length, deckMode: config.deckMode, tieBreak: config.tieBreak };
       if (s.powersEnabled) assignPowers(s);
       return s;
@@ -58,12 +53,13 @@ const actions = {
   handSeen() { commit(s => { s.dealIndex += 1; if (s.dealIndex >= s.players.length) s.screen = 'pyramid'; return s; }); },
   reveal() {
     commit(s => {
-      if (s.activeClaim || s.currentCard) return s;
-      if (s.pyramidIndex >= 15) return finish(s);
+      if (s.activeClaim || (s.currentCard && s.mode !== 'simple')) return s;
+      if (s.pyramidIndex >= 15) return s.mode === 'simple' ? s : finish(s);
       const position = s.revealOrder[s.pyramidIndex];
       const card = s.pyramidCards[position]; card.revealed = true;
       s.currentFloor = s.pyramidIndex < 5 ? 1 : s.pyramidIndex < 9 ? 2 : s.pyramidIndex < 12 ? 3 : s.pyramidIndex < 14 ? 4 : 5;
-      s.currentCard = card; s.pyramidIndex += 1; s.declaredThisCard = []; s.lastResult = null;
+      s.currentCard = card; s.highlightedValue = card.value; s.pyramidIndex += 1; s.declaredThisCard = []; s.lastResult = null;
+      if (s.mode === 'simple' && s.pyramidIndex >= 15) s.gameFinished = true;
       s.actionHistory.unshift({ message: `Carta revelada: ${card.value}${card.symbol} · Piso ${s.currentFloor}`, tone: 'neutral' });
       feedback('reveal'); return s;
     });
@@ -83,13 +79,13 @@ const actions = {
       } else {
         const card = player.hand.find(c => !c.used); const replacement = s.deck.shift();
         if (!card || !replacement) throw new Error('No quedan cartas para el cambio.');
-        Object.assign(card, replacement, { used: false }); toast('Carta cambiada. Revísala en privado.');
+        Object.assign(card, replacement, { used: false }); toast('Carta cambiada y visible en la mesa.');
       }
       power.used = true; return s;
     });
   },
   quickLoad(playerId, label) { commit(s => { const p=s.players.find(x=>x.id===playerId); if(p) p.skulls += s.floorMultipliers[s.currentFloor-1]; s.actionHistory.unshift({message:`${label}: ${p?.name}`,tone:'danger'}); s.currentCard=null; if(s.pyramidIndex>=15) finish(s); return s; }); },
-  restartRound() { commit(s => { const round=dealRound(s.players.map(p=>({...p,hand:[]})),s.cardsPerPlayer,s.settings.deckMode); Object.assign(s,round,{dealIndex:0,pyramidIndex:0,currentCard:null,screen:'deal',actionHistory:[],gameFinished:false}); if(s.powersEnabled) assignPowers(s); return s; }); }
+  restartRound() { commit(s => { const round=dealRound(s.players.map(p=>({...p,hand:[]})),s.cardsPerPlayer,s.settings.deckMode); Object.assign(s,round,{dealIndex:round.players.length,pyramidIndex:0,currentCard:null,highlightedValue:null,screen:'pyramid',actionHistory:[],gameFinished:false}); if(s.powersEnabled) assignPowers(s); return s; }); }
 };
 
 function finish(s) {
