@@ -12,7 +12,7 @@ function commit(mutator) {
   locked = true;
   try { state = mutator(state) || state; saveState(state); renderApp(); }
   catch (error) { toast(error.message || 'Algo salió mal.'); }
-  finally { setTimeout(() => { locked = false; }, 180); }
+  finally { locked = false; }
 }
 
 function toast(message) {
@@ -35,6 +35,7 @@ function feedback(kind = 'tap') {
 
 const actions = {
   go(screen) { commit(s => ({ ...s, screen, lastResult: null })); },
+  selectMode(mode) { commit(s => ({ ...s, mode, screen: 'setup', lastResult: null })); },
   toggleSound() { commit(s => ({ ...s, soundEnabled: !s.soundEnabled })); },
   newGame() { commit(() => ({ ...freshState(), soundEnabled: state.soundEnabled, vibrationEnabled: state.vibrationEnabled, screen: 'mode' })); },
   continueGame() { commit(s => ({ ...s, restored: false, screen: s.pyramidCards.length ? (s.gameFinished ? 'result' : s.dealIndex < s.players.length ? 'deal' : 'pyramid') : 'setup' })); },
@@ -102,5 +103,6 @@ function finish(s) {
 }
 
 function renderApp() { render(root, state, actions); }
-window.addEventListener('DOMContentLoaded', renderApp);
+if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', renderApp, { once: true });
+else renderApp();
 window.addEventListener('pagehide', () => saveState(state));

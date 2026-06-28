@@ -13,7 +13,9 @@ export const defaultState = {
   settings: { playersCount: 4, deckMode: 'auto', tieBreak: 'split' }
 };
 
-export const freshState = () => structuredClone(defaultState);
+// El estado solo contiene datos JSON; esta copia funciona también en navegadores
+// móviles anteriores que todavía no implementan structuredClone().
+export const freshState = () => JSON.parse(JSON.stringify(defaultState));
 
 export function saveState(state) {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (error) { console.warn(error); }
